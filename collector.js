@@ -116,7 +116,8 @@
   // (the totals table's GP column now holds something else, so it is only used when it looks like a game count)
   const gpById = {}; perGameRaw.forEach(p => {
     const t = totById[p.id], played = ytdById[p.id] ? ytdById[p.id].gpN || 0 : 0;
-    let g = t && t.gp != null && t.gp <= 82 ? t.gp : null;
+    // a whole number is a season total; a fractional one (what Fantrax shows now) is games left in the season
+    let g = t && t.gp != null && t.gp <= 82 ? (t.gp % 1 ? played + t.gp : t.gp) : null;
     if (g == null && t && t.cats.PTS && p.cats.PTS) g = played + Math.round(t.cats.PTS / p.cats.PTS);
     gpById[p.id] = g == null || !p.gp ? 55 : Math.min(82, g); // out this week (injured): assume a typical 55 games
   });
