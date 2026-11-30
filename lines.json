@@ -612,6 +612,108 @@
      }
     }
    ]
+  },
+  "7": {
+   "set": "2026-11-30T17:57:25.217Z",
+   "basis": "2026-11-30T17:56:56.156Z",
+   "games": [
+    {
+     "away": "d91prsm4mqqv88in",
+     "home": "b33iacngmqqv88in",
+     "line": 2,
+     "cats": {
+      "FG%": -1,
+      "3PTM": 1,
+      "FT%": 1,
+      "PTS": 1,
+      "REB": 0.5,
+      "AST": 1,
+      "ST": 0.5,
+      "BLK": -1,
+      "TO": -1
+     }
+    },
+    {
+     "away": "cipchrpimqqv88in",
+     "home": "xoe774vlmqqv88in",
+     "line": 2,
+     "cats": {
+      "FG%": 0.5,
+      "3PTM": -0.5,
+      "FT%": -1,
+      "PTS": 0.5,
+      "REB": 1,
+      "AST": -0.5,
+      "ST": 1,
+      "BLK": 0.5,
+      "TO": 0.5
+     }
+    },
+    {
+     "away": "ctvglb6gmqqv88in",
+     "home": "saydaqzgmqqv88in",
+     "line": 5.5,
+     "cats": {
+      "FG%": 1,
+      "3PTM": 1,
+      "FT%": 1,
+      "PTS": 1,
+      "REB": 1,
+      "AST": 1,
+      "ST": -0.5,
+      "BLK": 1,
+      "TO": -1
+     }
+    },
+    {
+     "away": "rufupenmmqqv88in",
+     "home": "auysoygrmqqv88in",
+     "line": 0.5,
+     "cats": {
+      "FG%": -1,
+      "3PTM": 1,
+      "FT%": -0.5,
+      "PTS": -0.5,
+      "REB": 1,
+      "AST": -0.5,
+      "ST": 0.5,
+      "BLK": -0.5,
+      "TO": 1
+     }
+    },
+    {
+     "away": "070oazg4mqqv88in",
+     "home": "ygisq4rlmqqv88in",
+     "line": -1,
+     "cats": {
+      "FG%": -0.5,
+      "3PTM": 1,
+      "FT%": -1,
+      "PTS": 0.5,
+      "REB": -0.5,
+      "AST": 0.5,
+      "ST": 0.5,
+      "BLK": -1,
+      "TO": -0.5
+     }
+    },
+    {
+     "away": "n3z2eshxmqqv88in",
+     "home": "mizl2op8mqqv88im",
+     "line": -5,
+     "cats": {
+      "FG%": -0.5,
+      "3PTM": -1,
+      "FT%": 0.5,
+      "PTS": -1,
+      "REB": -1,
+      "AST": -1,
+      "ST": -1,
+      "BLK": -1,
+      "TO": 1
+     }
+    }
+   ]
   }
  }
 }
