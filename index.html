@@ -1269,7 +1269,7 @@ footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line);
   }
   function koGame(n, a, b) {
     if (!a || !b) return null;
-    if (weekDone(n)) { const sa = sideIn(n, MGR[a]), sb = sideIn(n, MGR[b]); if (!sa || !sb) return null; const r = h2h(sa.me.cats, sb.me.cats); return { done: true, ac: r.w, hc: r.l, ap: sa.me.cats.PTS || 0, hp: sb.me.cats.PTS || 0 }; }
+    if (weekDone(n)) { const sa = sideIn(n, MGR[a]), sb = sideIn(n, MGR[b]); if (!sa || !sb) return null; const r = h2h(sa.me.cats, sb.me.cats); return { done: true, ac: r.w, hc: r.l, t: r.t, ap: sa.me.cats.PTS || 0, hp: sb.me.cats.PTS || 0 }; }
     const r = h2h(M.strength[MGR[a]] || {}, M.strength[MGR[b]] || {}); return { done: false, ac: r.w, hc: r.l, ap: (M.strength[MGR[a]] || {}).PTS || 0, hp: (M.strength[MGR[b]] || {}).PTS || 0 };
   }
   function istSection() {
@@ -1302,7 +1302,7 @@ footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line);
         (sure ? (r && !r.done ? '<span class="muted ko-n">Projects ' + Math.max(r.ac, r.hc) + "–" + Math.min(r.ac, r.hc) + " " + esc(wn) + "</span>" : "") : '<span class="muted ko-n">Projected group winners</span>') + "</div>" };
     };
     const s1 = semi(cfg.semis[0], 0), s2 = semi(cfg.semis[1], 1);
-    const fa = s1.wn, fb = s2.wn, fr = koGame(cfg.weeks.final, fa, fb), champ = fr && fr.done ? istWinner(fr, fa, fb) : null;
+    const fa = s1.wn, fb = s2.wn, fr = koGame(cfg.weeks.final, fa, fb), champ = fr && fr.done ? (cfg.champion || istWinner(fr, fa, fb)) : null; // cfg.champion: the commissioner's ruling, e.g. a tiebreaker
     const final = '<div class="ko ko-final"><span class="label">Final · Week ' + cfg.weeks.final + "</span>" + [[fa, fr && fr.ac], [fb, fr && fr.hc]].map(([m, s]) => '<div class="ko-row ' + (champ === m ? "won" : "") + '">' + (m ? mgrCell(m, { noTeam: true }) : "TBD") + '<span class="mono">' + (fr && fr.done ? s : "") + "</span></div>").join("") +
       (champ ? '<span class="ko-champ">🏆 ' + esc(champ) + " wins $" + cfg.prize + "</span>" : '<span class="muted ko-n">' + (s1.sure && s2.sure && fr ? "Projected winner: " + esc(istWinner(fr, fa, fb)) : "Winner takes $" + cfg.prize) + "</span>") + "</div>";
     const past = L.ist["2025-2026"];
@@ -1310,7 +1310,7 @@ footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line);
     return '<section class="block" id="ist"><div class="block-head"><h2>2026–27 In-Season Tournament</h2><p>' + esc(status) + ". Four groups of three play a round robin in Weeks 3–5; the four group winners meet in a winner-take-all bracket in Weeks 6 and 7. Every IST game also counts in the regular-season standings.</p></div>" +
       '<div class="ist-groups">' + Object.keys(cfg.groups).map(groupCard).join("") + "</div>" +
       '<p class="muted ist-note">Groups rank by record against the group, then categories won, then points. Proj adds the page\'s projection for games not yet played; the highlighted team is projected to win the group.</p>' +
-      '<div class="block-head ist-bh"><h2>Bracket</h2><p>Knockout games compare the two teams\' categories for that week, whoever they play in Fantrax. Ties go to points.</p></div><div class="ko-wrap">' + s1.html + s2.html + final + "</div>" + pastHtml + "</section>";
+      '<div class="block-head ist-bh"><h2>Bracket</h2><p>Knockout games compare the two teams\' categories for that week, whoever they play in Fantrax. A tie goes to the league\'s tiebreaker.' + (cfg.champion && fr && fr.done && fr.ac === fr.hc ? ' The final finished ' + fr.ac + '–' + fr.hc + (fr.t ? '–' + fr.t : '') + ', and ' + esc(cfg.champion) + ' won the tiebreaker.' : '') + '</p></div><div class="ko-wrap">' + s1.html + s2.html + final + "</div>" + pastHtml + "</section>";
   }
 
   // ---------- history (from the commissioner's spreadsheet plus this season live) ----------
