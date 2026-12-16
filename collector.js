@@ -34,12 +34,12 @@
       // Fantrax closes each period Monday evening; keep that so "finished" means the same thing as before
       return { number: i + 1, startDate: day(m[1]), endDate: day(m[2]) + 86400000 + 19 * 3600000 - 1000, playoff: !/^Scoring Period/.test(t.caption) };
     });
-    const teamInfo = {};
-    for (const tab of ((sched.displayedLists || {}).tabs || []).filter(t => /^_/.test(t.id))) {
-      const div = await fx(LEAGUE, 'getStandings', { view: tab.id });
-      (div.tableList || []).forEach(tb => (tb.rows || []).forEach(r => { const f = r.fixedCells.find(x => x.teamId); if (f) teamInfo[f.teamId] = { id: f.teamId, name: f.content, division: tab.name }; }));
-    }
+    // divisions don't change mid-season: take them from last week's data, names from the live standings
     const prev = await previous();
+    const prevDiv = {}; (prev.teams || []).forEach(t => { prevDiv[t.id] = t.division; });
+    const teamInfo = {};
+    const all = await fx(LEAGUE, 'getStandings', { view: 'ALL' });
+    (all.tableList || []).forEach(tb => (tb.rows || []).forEach(r => { const f = r.fixedCells.find(x => x.teamId); if (f && !teamInfo[f.teamId]) teamInfo[f.teamId] = { id: f.teamId, name: f.content, division: prevDiv[f.teamId] || tb.caption }; }));
     const lastReg = scoringPeriods.filter(p => !p.playoff).length;
     info = { leagueName: null, scoringPeriods, teamInfo, playoffs: { lastRegularSeasonPeriod: lastReg, numPlayoffTeams: prev.numPlayoffTeams || 6 } };
   }
