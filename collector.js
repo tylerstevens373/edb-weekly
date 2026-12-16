@@ -20,12 +20,35 @@
   const parseTs = (s) => Date.parse(s.replace(/\.0(?=[-+])/, '').replace(/([-+]\d\d)(\d\d)$/, '$1:$2'));
 
   // ---------- league + teams ----------
-  const info = await fxea('getLeagueInfo?leagueId=' + LEAGUE);
+  // Fantrax's public /fxea API started requiring an API key in December 2026; when it refuses, rebuild what we used from
+  // it (scoring periods, divisions, future picks, last summer's rookie draft) from the logged-in /fxpa API and last week's data.json.
+  const fxeaOk = (j) => j && !j.error;
+  let prevData = null;
+  const previous = async () => prevData || (prevData = await fetch('https://raw.githubusercontent.com/tylerstevens373/edb-weekly/main/data.json', { cache: 'no-store' }).then(r => r.json()).catch(() => ({})));
+  let info = await fxea('getLeagueInfo?leagueId=' + LEAGUE).catch(() => null);
+  if (!fxeaOk(info) || !info.scoringPeriods) {
+    const sched = await fx(LEAGUE, 'getStandings', { view: 'SCHEDULE' });
+    const day = (str) => { const t = new Date(str.replace(/^\w{3} /, '')); t.setHours(0, 0, 0, 0); return t.getTime(); };
+    const scoringPeriods = (sched.tableList || []).map((t, i) => {
+      const m = /\((.+?) - (.+?)\)/.exec(t.subCaption || '') || [];
+      // Fantrax closes each period Monday evening; keep that so "finished" means the same thing as before
+      return { number: i + 1, startDate: day(m[1]), endDate: day(m[2]) + 86400000 + 19 * 3600000 - 1000, playoff: !/^Scoring Period/.test(t.caption) };
+    });
+    const teamInfo = {};
+    for (const tab of ((sched.displayedLists || {}).tabs || []).filter(t => /^_/.test(t.id))) {
+      const div = await fx(LEAGUE, 'getStandings', { view: tab.id });
+      (div.tableList || []).forEach(tb => (tb.rows || []).forEach(r => { const f = r.fixedCells.find(x => x.teamId); if (f) teamInfo[f.teamId] = { id: f.teamId, name: f.content, division: tab.name }; }));
+    }
+    const prev = await previous();
+    const lastReg = scoringPeriods.filter(p => !p.playoff).length;
+    info = { leagueName: null, scoringPeriods, teamInfo, playoffs: { lastRegularSeasonPeriod: lastReg, numPlayoffTeams: prev.numPlayoffTeams || 6 } };
+  }
   const settings = (await fx(LEAGUE, 'getFantasyLeagueInfo')).fantasySettings || {};
   // A week counts as finished from midnight (local time) on its closing day: Fantrax closes the period Monday evening,
   // but the last games are Sunday night, so a Monday-morning run can already recap it.
   const dayStart = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
-  const periods = info.scoringPeriods.map(p => { const end = parseTs(p.endDate); return { n: p.number, start: parseTs(p.startDate), end, done: dayStart(end) }; });
+  const toTs = (x) => typeof x === 'number' ? x : parseTs(x);
+  const periods = info.scoringPeriods.map(p => { const end = toTs(p.endDate); return { n: p.number, start: toTs(p.startDate), end, done: dayStart(end) }; });
   const lastRegular = info.playoffs ? info.playoffs.lastRegularSeasonPeriod : periods.length;
   const completed = periods.filter(p => p.done <= now).map(p => p.n);
   const lastCompleted = completed.length ? Math.max(...completed) : 0;
@@ -168,11 +191,17 @@
   });
   Object.values(proj).forEach(t => { t['FG%'] = t.PTS ? t.fgw / t.PTS : null; t['FT%'] = t.PTS ? t.ftw / t.PTS : null; delete t.fgw; delete t.ftw; });
   const nameById = {}; perGame.forEach(p => { nameById[p.id] = p; });
-  const pickData = await fxea('getDraftPicks?leagueId=' + LEAGUE);
-  const futurePicks = (pickData.futureDraftPicks || []).map(p => ({ year: p.year, round: p.round, owner: p.currentOwnerTeamId, orig: p.originalOwnerTeamId }));
+  const pickData = await fxea('getDraftPicks?leagueId=' + LEAGUE).catch(() => null);
+  let futurePicks = [];
+  if (fxeaOk(pickData)) futurePicks = (pickData.futureDraftPicks || []).map(p => ({ year: p.year, round: p.round, owner: p.currentOwnerTeamId, orig: p.originalOwnerTeamId }));
+  else for (const t of teams) {
+    const r = await fx(LEAGUE, 'getTeamRosterInfo', { teamId: t.id });
+    (((r.draftPicksData || {}).draftPicksPerYear) || []).forEach(y => (y.draftPickList || []).forEach(p => futurePicks.push({ year: y.year, round: p.round, owner: t.id, orig: p.origOwnerTeamId })));
+  }
   let rookieDraft = null;
   try {
     const dr = await fxea('getDraftResults?leagueId=' + LEAGUE);
+    if (!fxeaOk(dr)) { const prev = await previous(); rookieDraft = prev.dynasty ? prev.dynasty.draft : null; throw new Error('kept'); }
     if (dr && dr.draftPicks && dr.draftPicks.length) {
       let ids = null;
       const missing = dr.draftPicks.some(p => !nameById[p.playerId]);
@@ -183,7 +212,7 @@
         return { pick: p.pick, round: p.round, team: p.teamId, id: p.playerId, n: known.name || flip(alt.name) || p.playerId, t: known.nba || alt.team || '' };
       }) };
     }
-  } catch (e) { rookieDraft = null; }
+  } catch (e) { if (e.message !== 'kept') rookieDraft = null; }
   const dynasty = { lastSeason: lastCode, season: parseInt((settings.season && settings.season.displayYear) || '', 10) || new Date(now).getFullYear(), players: dynPlayers, picks: futurePicks, draft: rookieDraft };
 
   // ---------- awards inputs: rostered players' lines for every finished week, plus season-to-date ----------
@@ -294,7 +323,7 @@
   }
 
   const data = {
-    generatedAt: new Date(now).toISOString(), league: { id: LEAGUE, name: info.leagueName, season: settings.season ? settings.season.displayYear : '' },
+    generatedAt: new Date(now).toISOString(), league: { id: LEAGUE, name: info.leagueName || settings.leagueName, season: settings.season ? settings.season.displayYear : '' },
     phase, currentPeriod: current, lastCompleted, lastRegular, numPlayoffTeams: info.playoffs ? info.playoffs.numPlayoffTeams : null,
     cats: CATS, dynasty, awards, cards, teams, divisions: ((standingsRaw.displayedLists || {}).tabs || []).slice(0, 2).map(t => t.name), standings, schedule, proj, players, injuries,
     transactions: { trades: trades.filter(t => t.ts >= cutoff), moves: moves.filter(m => m.ts >= cutoff && m.type !== 'Lineup Change') },
