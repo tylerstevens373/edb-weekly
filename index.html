@@ -229,6 +229,14 @@ details.method ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6p
 
 /* ---------- draft ---------- */
 .grades { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 12px; }
+.mock { display: grid; gap: 10px; }
+.mpick { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 16px; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 14px; }
+.mpick .slot { font-family: var(--display); font-weight: 900; font-size: 30px; line-height: 1; }
+.mpick .who { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.mpick .pn { font-weight: 700; font-size: 17px; }
+.mpick p { grid-column: 2; margin: 2px 0 0; color: var(--ink-2, inherit); }
+.rounds { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 14px; }
+@media (max-width: 560px) { .mpick { grid-template-columns: 44px minmax(0, 1fr); } .mpick .slot { font-size: 22px; } }
 .gcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-content: start; }
 .gcard .gl { font-family: var(--display); font-weight: 900; font-size: 56px; line-height: .8; min-width: 1.2ch; }
 .gl.gA { color: var(--win); } .gl.gB { color: var(--accent); } .gl.gC { color: var(--warn); } .gl.gD { color: var(--loss); }
@@ -1523,6 +1531,38 @@ footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line);
   // ---------- betting lines and ATS ----------
   // lines.json is frozen each week before games start (tools/lines.js). The line is the away team's expected category
   // margin: each category moves it 1 toward the better team if the projected gap is over half a standard deviation, else 0.5.
+
+  // mockdraft.json is written by hand each time a new mock goes out; the page only renders it.
+  let MOCK = null, mockRound = 1;
+  function mockSection() {
+    if (!MOCK) return '<section class="block"><div class="empty">The mock draft did not load.</div></section>';
+    const CL = { "FG%": "FG%", "3PTM": "3s", "FT%": "FT%", PTS: "PTS", REB: "REB", AST: "AST", ST: "STL", BLK: "BLK" };
+    const via = (p) => p.orig !== p.owner ? ' <span class="label">via ' + esc(shortOf(T[p.orig])) + "</span>" : "";
+    const rounds = [1, 2, 3].map((r) => '<button type="button" data-mround="' + r + '" aria-pressed="' + (r === mockRound) + '">Round ' + r + "</button>").join("");
+    const cards = MOCK.picks.filter((p) => p.round === mockRound).map((p) =>
+      '<article class="mpick"><span class="slot mono">' + esc(p.slot) + '</span><div class="who">' + badge(p.owner) + via(p) + ' <span class="pn">' + esc(p.player) + '</span><span class="label">' + esc(p.pos) + " · " + esc(p.school) + (p.age ? " · " + p.age.toFixed(1) : "") + ' · board #' + p.board + "</span></div><p>" + esc(p.blurb) + "</p></article>").join("");
+    const orderRows = MOCK.order.map((o) => {
+      const own = [1, 2, 3].map((r) => { const p = MOCK.picks.find((x) => x.round === r && x.orig === o.id); return p && p.owner !== o.id ? badge(p.owner) : '<span class="muted">own</span>'; });
+      return '<tr><td class="rk l">' + o.slot + '</td><td class="l">' + teamCell(o.id) + (o.playoff ? ' <span class="chip good">playoffs</span>' : "") + "</td><td>" + o.w + "–" + o.l + (o.t ? "–" + o.t : "") + '</td><td class="mono">' + o.projW.toFixed(1) + "</td><td>" + (o.odds1 ? o.odds1 + "%" : '<span class="muted">–</span>') + '</td><td class="l">' + o.need.map((c) => '<span class="chip bad">' + CL[c] + "</span>").join("") + "</td><td>" + own.join("</td><td>") + "</td></tr>";
+    }).join("");
+    const order = '<div class="tcap"><h3>Projected order</h3><span class="label">After week ' + MOCK.afterWeek + "</span></div>" +
+      '<div class="tscroll"><table class="st"><thead><tr><th class="l">Slot</th><th class="l">Team</th><th>Record</th><th title="Current wins plus remaining weeks times power score">Proj. W</th><th title="Odds at the No. 1 pick under league rules">#1 odds</th><th class="l">Weakest cats</th><th>1st owner</th><th>2nd owner</th><th>3rd owner</th></tr></thead><tbody>' + orderRows + "</tbody></table></div>";
+    const board = '<div class="tcap" style="margin-top:28px"><h3>Composite big board</h3><span class="label">Average of three public boards</span></div>' +
+      '<div class="tscroll"><table class="st"><thead><tr><th class="l">#</th><th class="l">Prospect</th><th class="l">Pos</th><th class="l">School / club</th><th>Age</th><th title="ESPN, Jeremy Woo, Nov 5">ESPN</th><th title="Mock NBA Draft, Dec 15">MND</th><th title="Ultimate Big Board consensus">UBB</th><th class="l">Mocked</th></tr></thead><tbody>' +
+      MOCK.board.map((b) => '<tr><td class="rk l">' + b.rank + '</td><td class="l"><b>' + esc(b.name) + '</b></td><td class="l">' + esc(b.pos || "") + '</td><td class="l">' + esc(b.school || "") + "</td><td>" + (b.age ? b.age.toFixed(1) : "–") + "</td><td>" + (b.espn || "–") + "</td><td>" + (b.mnd || "–") + "</td><td>" + (b.ubb || "–") + '</td><td class="l mono">' + (b.to || '<span class="muted">—</span>') + "</td></tr>").join("") + "</tbody></table></div>";
+    const method = '<details class="method"><summary>How this mock was built</summary><ul>' +
+      "<li>Order: each team's projected wins are its current wins plus its power score (all-play win rate) times the " + (D.lastRegular - MOCK.afterWeek) + " weeks left. The two division leaders and the next four best make the playoffs.</li>" +
+      "<li>Under league rules, the six non-playoff teams pick 1–6 in reverse order of the standings, and the lottery (40 / 25 / 15 / 10 / 7.5 / 2.5%) can move any of them into the top two. This mock assumes no lottery jumps. Playoff teams pick 7–12, with the champion last; the best projected record stands in for the champion.</li>" +
+      "<li>Pick ownership comes from the commissioner's Draft Picks tab and matches Fantrax.</li>" +
+      "<li>Board: each prospect's average rank across the three boards below. A player missing from a board counts as 60th on ESPN, 40th on Mock NBA Draft (it lists only 30) and 65th on the Ultimate Big Board.</li>" +
+      "<li>Team needs: each team's three lowest-ranked categories by season weekly average, leaving out turnovers. A team takes the best player available unless a prospect within a few spots fills one of those categories. Contenders lean toward older, readier players, and the worst teams lean toward the youngest.</li>" +
+      "<li>Ages are as of November 2026.</li></ul><p>Sources: " + MOCK.sources.map((s) => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + "</a>").join(" · ") + "</p></details>";
+    return '<section class="block" id="mock"><div class="block-head"><h2>' + esc(MOCK.year + " " + MOCK.title.toLowerCase()) + "</h2><p>" + esc(MOCK.intro) + " Updated " + esc(new Date(MOCK.updated + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })) + ".</p></div>" +
+      '<div class="weeks rounds" role="group" aria-label="Choose round">' + rounds + '</div><div class="mock">' + cards + '</div><div style="margin-top:28px">' + order + "</div>" + board + method + "</section>";
+  }
+  function mountMock() {
+    document.querySelectorAll("[data-mround]").forEach((b) => b.addEventListener("click", () => { mockRound = +b.dataset.mround; render(); }));
+  }
   let LINES = null;
   function lineFor(n, a, h) { const w = LINES && LINES.weeks && LINES.weeks[n]; return w ? w.games.find((g) => g.away === a && g.home === h) || null : null; }
   function lineText(g) {
@@ -1580,7 +1620,7 @@ footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line);
   }
 
   // ---------- render ----------
-  const VIEWS = [["week", "This Week"], ["standings", "Standings"], ["awards", "Awards"], ["ist", "IST"], ["trade", "Trade"], ["dynasty", "Dynasty"], ["draft", "Draft"], ["league", "League"], ["history", "History"]];
+  const VIEWS = [["week", "This Week"], ["standings", "Standings"], ["awards", "Awards"], ["ist", "IST"], ["trade", "Trade"], ["dynasty", "Dynasty"], ["draft", "Draft"], ["mock", "Mock Draft"], ["league", "League"], ["history", "History"]];
   const ALIAS = { scores: "week", storylines: "week", players: "week", power: "standings", categories: "standings", ats: "standings", lines: "standings", races: "awards", injuries: "league", moves: "league", history: "history", banners: "history", bruno: "dynasty", tournament: "ist" };
   let view = "week";
   function readRoute() {
@@ -1599,7 +1639,7 @@ footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line);
     $("#mastKicker").textContent = pre ? "PRESEASON · WEEK" : (wk && wk.complete ? "RECAP · WEEK" : "PREVIEW · WEEK");
     $("#mastNum").textContent = String(pre ? 1 : (selWeek || M.lastN || D.currentPeriod)).padStart(2, "0");
     $("#brand").textContent = (D.league.name || "EDB") + " · " + (D.league.season || "");
-    const titles = { ist: "In-Season Tournament", history: "League history", awards: "Awards and award races", trade: "Trade desk", standings: "Standings, power and categories", dynasty: "The long view", draft: "Rookie draft report card", league: "Injuries and moves" };
+    const titles = { ist: "In-Season Tournament", history: "League history", awards: "Awards and award races", trade: "Trade desk", standings: "Standings, power and categories", dynasty: "The long view", draft: "Rookie draft report card", mock: "2027 mock draft", league: "Injuries and moves" };
     $("#headline").textContent = isWeek ? (n.headline || (pre ? "Season preview" : "Week " + M.lastN + " in the books")) : titles[view];
     $("#dek").textContent = isWeek ? (n.dek || "") : "";
     const parts = {
@@ -1607,6 +1647,7 @@ footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line);
       standings: [powerSection(), standingsSection(), atsSection(), heatSection()],
       dynasty: [dynastySection()],
       draft: [draftSection()],
+      mock: [mockSection()],
       trade: [tradeSection()],
       awards: [awardsSection()],
       league: [injuriesSection(), movesSection()],
@@ -1616,6 +1657,7 @@ footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line);
     $("#main").innerHTML = parts[view].join("");
     if (view === "trade") mountTrade();
     if (view === "awards") mountAwards();
+    if (view === "mock") mountMock();
     $("#nav").innerHTML = VIEWS.map(([id, l]) => '<a href="#' + id + '"' + (id === view ? ' aria-current="page"' : "") + ">" + l + "</a>").join("");
     document.title = isWeek ? "EDB Weekly" : "EDB Weekly · " + VIEWS.find((v) => v[0] === view)[1];
     const gen = new Date(D.generatedAt);
@@ -1655,8 +1697,8 @@ footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line);
   window.__edbInit = init; // used by tests
 
   const getJson = (u) => fetch(u, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(u + ": HTTP " + r.status); return r.json(); });
-  Promise.all([getJson("data.json"), getJson("pedigree.json").catch(() => ({})), getJson("consensus.json").catch(() => null), getJson("tradevalues.json").catch(() => null), getJson("league.json").catch(() => null), getJson("lines.json").catch(() => null)]).then(([d, p, c, tv, lg, ln]) => {
-    CONS = c; setLeague(lg); LINES = ln;
+  Promise.all([getJson("data.json"), getJson("pedigree.json").catch(() => ({})), getJson("consensus.json").catch(() => null), getJson("tradevalues.json").catch(() => null), getJson("league.json").catch(() => null), getJson("lines.json").catch(() => null), getJson("mockdraft.json").catch(() => null)]).then(([d, p, c, tv, lg, ln, mk]) => {
+    CONS = c; setLeague(lg); LINES = ln; MOCK = mk;
     if (tv) setValues(tv.values, { live: false, snapshot: tv.snapshot, updated: tv.updated });
     init(d, p);
   }).catch((e) => {
